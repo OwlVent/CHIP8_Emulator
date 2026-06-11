@@ -92,8 +92,22 @@ void Chip8::Cycle() {
         registers[x] += nn;
         break;
     }
+    case 0xA000:
+        index = opcode & 0x0FFF;
+        break;
+
+    case 0x0000:
+    switch (opcode & 0x00FF) {
+        case 0x00E0: // Команда 00E0 - Очистка экрана
+            memset(video, 0, sizeof(video)); // Заполняем массив экрана нулями
+            break;
+        case 0x00EE: // Команда 00EE - Возврат из подпрограммы
+            --sp;
+            pc = stack[sp];
+            break;  
+    }
     default:
-        printf("Unknow opcode: [0x%X]\n", opcode);
+        printf("Unknow opcode: [0x%04X]\n", opcode);
         break;
     }
 

@@ -1,7 +1,9 @@
 #include <iostream>
 #include <chrono>
 #include <thread>
+
 #include "Chip8.h"
+#include <SDL3/SDL.h>
 
 int main(int argc, char** argv) {
     // 1. Проверяем, передал ли пользователь путь к игре (ROM)
@@ -20,6 +22,11 @@ int main(int argc, char** argv) {
     }
 
     std::cout << "ROM loaded successfully. Starting emulation..." << std::endl;
+
+    if (!SDL_Init(SDL_INIT_VIDEO)){
+        printf("SDL could not initialize! SDL_Error: %s\n", SDL_GetError());
+        return 1;
+    } else {printf("SDL Initialized successfully!\n");}
 
     // 4. Главный цикл эмуляции (Emulation Loop)
     // В будущем здесь будет окно SDL, а пока просто "мотор"
