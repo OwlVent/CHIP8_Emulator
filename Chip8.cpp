@@ -1,4 +1,5 @@
 #include "Chip8.h"
+#include <cstring>
 
 #include <fstream>
 
@@ -71,44 +72,71 @@ void Chip8::Cycle() {
     // Мы смотрим на первую "тетраду" (nibble) — первые 4 бита опкода.
     // Для этого используем побитовое И (&) с маской 0xF000.
     switch (opcode & 0xF000) {
-    // Команда 1NNN: Jump (Переход)
-    // Пример: 0x1250 -> перейти по адресу 0x250
-    case 0x1000:
-        pc = opcode & 0xFFF; // Извлекаем адрес NNN и записываем в PC
-        break;
-    // Команда 6XNN: Set (Запись в регистр)
-    // Пример: 0x61FF -> записать число 0xFF в регистр V1    
-    case 0x6000:{
-        uint8_t x = (opcode & 0x0F00) >> 8; // Извлекаем X (номер регистра)
-        uint8_t nn = (opcode & 0x00FF); // Извлекаем число NN
-        registers[x] = nn;
-        break;
-    }
-    // Команда 7XNN: Add (Сложение без переноса)
-    // Пример: 0x7205 -> прибавить 5 к значению в регистре V2
-    case 0x7000:{
-        uint8_t x = (opcode & 0x0F00) >> 8;
-        uint8_t nn = (opcode & 0x00FF);
-        registers[x] += nn;
-        break;
-    }
-    case 0xA000:
-        index = opcode & 0x0FFF;
-        break;
-
-    case 0x0000:
-    switch (opcode & 0x00FF) {
-        case 0x00E0: // Команда 00E0 - Очистка экрана
-            memset(video, 0, sizeof(video)); // Заполняем массив экрана нулями
+        // Команда 1NNN: Jump (Переход)
+        // Пример: 0x1250 -> перейти по адресу 0x250
+        case 0x1000:
+            pc = opcode & 0xFFF; // Извлекаем адрес NNN и записываем в PC
             break;
-        case 0x00EE: // Команда 00EE - Возврат из подпрограммы
-            --sp;
-            pc = stack[sp];
-            break;  
-    }
-    default:
-        printf("Unknow opcode: [0x%04X]\n", opcode);
-        break;
+        // Команда 6XNN: Set (Запись в регистр)
+        // Пример: 0x61FF -> записать число 0xFF в регистр V1    
+        case 0x6000:{
+            uint8_t x = (opcode & 0x0F00) >> 8; // Извлекаем X (номер регистра)
+            uint8_t nn = (opcode & 0x00FF); // Извлекаем число NN
+            registers[x] = nn;
+            break;
+        }
+        // Команда 7XNN: Add (Сложение без переноса)
+        // Пример: 0x7205 -> прибавить 5 к значению в регистре V2
+        case 0x7000:{
+            uint8_t x = (opcode & 0x0F00) >> 8;
+            uint8_t nn = (opcode & 0x00FF);
+            registers[x] += nn;
+            break;
+        }
+        case 0xA000:
+            index = opcode & 0x0FFF;
+            break;
+
+        case 0x0000:{
+            switch (opcode & 0x00FF) {
+                case 0x00E0: // Команда 00E0 - Очистка экрана
+                    memset(video, 0, sizeof(video)); // Заполняем массив экрана нулями
+                    break;
+                case 0x00EE: // Команда 00EE - Возврат из подпрограммы
+                    --sp;
+                    pc = stack[sp];
+                    break;  
+            }
+            break;
+        }
+        case 0xD000:{
+            uint8_t x = registers[(opcode & 0x0F00) >> 8] % 64;
+            uint8_t y = registers[(opcode & 0x00F0) >> 4] % 32;
+            uint8_t height = opcode & 0x000F;
+
+            registers[0xF] = 0;
+
+            for (unsigned int row = 0; row < height; row++) {
+                unsigned int currentY = (y + row) % 32;
+                uint8_t spriteByte = memory[index + row];
+                for (unsigned int col = 0; col < 8; col++){
+                    unsigned int currentX = (x + col) % 64;
+                    uint8_t spritePixel = spriteByte & (0x80 >> col);
+
+                    uint32_t* screenPixel = &video[currentY * 64 + currentX];
+                    if (spritePixel) {
+                        if (*screenPixel == 0xFFFFFFFF){
+                            registers[0xF] = 1;
+                        }
+                        *screenPixel ^= 0xFFFFFFFF;
+                    } 
+                }
+            }
+            break;
+        }
+        default:
+            printf("Unknow opcode: [0x%04X]\n", opcode);
+            break;
     }
 
     // --- 3. Таймеры ---
